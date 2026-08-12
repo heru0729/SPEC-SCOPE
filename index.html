@@ -149,6 +149,31 @@ section{padding:56px 0;}
   overflow:hidden;
 }
 
+/* ---------- Verdict panel ---------- */
+.verdict-panel{
+  margin-top:-96px;position:relative;z-index:2;
+  background:var(--bg-card);
+  border:1px solid var(--border);
+  border-radius:20px;
+  padding:32px;
+  margin-bottom:18px;
+}
+.verdict-head{display:flex;align-items:center;gap:16px;margin-bottom:22px;flex-wrap:wrap;}
+.verdict-icon{font-size:36px;line-height:1;}
+.verdict-label{font-family:var(--font-mono);font-weight:800;font-size:20px;}
+.verdict-desc{color:var(--text-muted);font-size:14px;margin-top:4px;max-width:640px;}
+.usage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;}
+.usage-item{
+  display:flex;align-items:center;gap:8px;
+  border:1px solid var(--border-soft);border-radius:10px;
+  padding:10px 12px;font-size:13px;
+  background:var(--bg-elevated);
+}
+.usage-item .mark{font-size:15px;}
+.usage-item.ok .mark{color:var(--green);}
+.usage-item.warn .mark{color:var(--amber);}
+.mini-note{font-size:12px;color:var(--text-dim);margin-top:6px;}
+
 /* ---------- Score overview ---------- */
 .score-panel{
   margin-top:-96px;position:relative;z-index:2;
@@ -217,6 +242,25 @@ section{padding:56px 0;}
 .feature-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;}
 .feature-item{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;padding:4px 0;}
 .feature-item .k{color:var(--text-muted);}
+.hint{font-size:11.5px;color:var(--text-dim);margin-top:8px;}
+
+/* ---------- Accordion ---------- */
+.accordion{
+  background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);
+  overflow:hidden;margin-top:18px;
+}
+.accordion-toggle{
+  width:100%;display:flex;align-items:center;justify-content:space-between;
+  background:none;border:none;color:var(--text);
+  padding:20px 22px;font-family:var(--font-mono);font-size:14px;font-weight:700;
+}
+.accordion-toggle .chevron{color:var(--text-dim);transition:transform .2s ease;}
+.accordion.open .accordion-toggle .chevron{transform:rotate(180deg);}
+.accordion-body{
+  max-height:0;overflow:hidden;transition:max-height .25s ease;
+  padding:0 22px;
+}
+.accordion.open .accordion-body{max-height:900px;padding:0 22px 22px;}
 
 /* ---------- Benchmark waveform card ---------- */
 .bench-card{
@@ -282,7 +326,21 @@ footer .fine{margin-top:6px;color:var(--text-dim);opacity:0.7;}
 
 <main class="wrap">
 
-  <section id="score">
+  <section id="verdict" style="padding-top:0;">
+    <div class="verdict-panel">
+      <div class="verdict-head">
+        <div class="verdict-icon" id="verdictIcon">🌱</div>
+        <div>
+          <div class="verdict-label" id="verdictLabel">判定中...</div>
+          <div class="verdict-desc" id="verdictDesc">スペック情報を取得しています。</div>
+        </div>
+      </div>
+      <div class="usage-grid" id="usageGrid"></div>
+      <div class="mini-note">CPUスレッド数・推定メモリ容量から算出した簡易判定です。実際の快適さは他の要因にも左右されます。</div>
+    </div>
+  </section>
+
+  <section id="score" style="padding-top:0;">
     <div class="score-panel">
       <div class="score-ring-wrap">
         <div class="score-ring">
@@ -334,6 +392,20 @@ footer .fine{margin-top:6px;color:var(--text-dim);opacity:0.7;}
       <div class="section-title">端末スペック情報</div>
     </div>
     <div class="info-grid" id="infoGrid"></div>
+
+    <div class="accordion" id="detailAccordion">
+      <button class="accordion-toggle" id="detailToggle">
+        <span>詳細情報（上級者向け）を表示</span>
+        <span class="chevron">▾</span>
+      </button>
+      <div class="accordion-body">
+        <div class="kv"><span class="k">User-Agent</span><span class="v" style="font-size:11px;" id="detailUA"></span></div>
+        <div class="kv"><span class="k">WebGLバージョン</span><span class="v" id="detailGlVersion"></span></div>
+        <div class="kv"><span class="k">GLSLバージョン</span><span class="v" id="detailGlsl"></span></div>
+        <div class="kv"><span class="k">DoNotTrack</span><span class="v" id="detailDNT"></span></div>
+        <div class="kv"><span class="k">画面色域</span><span class="v" id="detailGamut"></span></div>
+      </div>
+    </div>
   </section>
 
   <section id="export">
@@ -483,21 +555,131 @@ async function getBatteryInfo(){
   }catch(e){return null;}
 }
 
+function parseBrowserOS(){
+  var ua=navigator.userAgent;
+  var browser={name:'不明',version:''};
+  var m;
+  if(m=ua.match(/Edg\/([\d.]+)/))browser={name:'Microsoft Edge',version:m[1]};
+  else if(m=ua.match(/OPR\/([\d.]+)/))browser={name:'Opera',version:m[1]};
+  else if(/Chrome\//.test(ua) && !/Edg\/|OPR\//.test(ua) && (m=ua.match(/Chrome\/([\d.]+)/)))browser={name:'Google Chrome',version:m[1]};
+  else if(m=ua.match(/Firefox\/([\d.]+)/))browser={name:'Mozilla Firefox',version:m[1]};
+  else if(/Safari\//.test(ua) && !/Chrome\//.test(ua) && (m=ua.match(/Version\/([\d.]+)/)))browser={name:'Safari',version:m[1]};
+
+  var os={name:'不明'};
+  if(/Windows NT 10\.0/.test(ua))os.name='Windows 10 / 11';
+  else if(/Windows NT/.test(ua))os.name='Windows';
+  else if(m=ua.match(/Mac OS X ([\d_]+)/))os.name='macOS '+m[1].replace(/_/g,'.');
+  else if(m=ua.match(/Android ([\d.]+)/))os.name='Android '+m[1];
+  else if(/iPhone|iPad|iPod/.test(ua))os.name='iOS / iPadOS';
+  else if(/Linux/.test(ua))os.name='Linux';
+
+  return{browser:browser,os:os};
+}
+
+function detectDeviceType(ua,touchPoints,width){
+  if(/iPad/.test(ua)||(touchPoints>0&&/Macintosh/.test(ua)))return 'タブレット（推定）';
+  if(/iPhone|iPod/.test(ua))return 'スマートフォン（推定）';
+  if(/Android/.test(ua))return /Mobile/.test(ua)? 'スマートフォン（推定）':'タブレット（推定）';
+  if(touchPoints>0&&width<1200)return 'タブレット（推定）';
+  return 'デスクトップPC（推定）';
+}
+
+function getColorGamut(){
+  if(!window.matchMedia)return '不明';
+  if(matchMedia('(color-gamut: rec2020)').matches)return 'Rec.2020（超広色域）';
+  if(matchMedia('(color-gamut: p3)').matches)return 'Display P3（広色域）';
+  if(matchMedia('(color-gamut: srgb)').matches)return 'sRGB（標準）';
+  return '不明';
+}
+
+function getHDRSupport(){
+  if(!window.matchMedia)return null;
+  if(matchMedia('(dynamic-range: high)').matches)return true;
+  if(matchMedia('(dynamic-range: standard)').matches)return false;
+  return null;
+}
+
+function testLocalStorage(){
+  try{
+    localStorage.setItem('__specscope_test__','1');
+    localStorage.removeItem('__specscope_test__');
+    return true;
+  }catch(e){return false;}
+}
+
+function measureRefreshRate(){
+  return new Promise(function(resolve){
+    var samples=[];
+    var last=performance.now();
+    var count=0;
+    function tick(now){
+      var delta=now-last;
+      last=now;
+      if(delta>0&&delta<100)samples.push(delta);
+      count++;
+      if(count<40){
+        requestAnimationFrame(tick);
+      }else{
+        if(samples.length<5){resolve(null);return;}
+        samples.sort(function(a,b){return a-b;});
+        var mid=samples[Math.floor(samples.length/2)];
+        resolve(Math.round(1000/mid));
+      }
+    }
+    requestAnimationFrame(tick);
+  });
+}
+
+function evaluateVerdict(threads,memGB,gpuRenderer){
+  threads=threads||4;memGB=memGB||4;
+  var score=0;
+  if(threads>=16)score+=3;else if(threads>=8)score+=2;else if(threads>=4)score+=1;
+  if(memGB>=32)score+=3;else if(memGB>=16)score+=2;else if(memGB>=8)score+=1;
+  var rank;
+  if(score>=5)rank={label:'ハイエンド環境',icon:'🚀',desc:'動画編集・3Dモデリング・重量級ゲームまで余裕でこなせる性能です。'};
+  else if(score>=3)rank={label:'ミドルレンジ環境',icon:'💪',desc:'Zoom・Office・YouTube・軽いゲームまで快適。重い3D作業や4K動画編集には向かない場合も。'};
+  else rank={label:'ライト環境',icon:'🌱',desc:'ブラウジングや文書作成など軽い用途向け。複数の重いアプリの同時利用は厳しめです。'};
+
+  var uses=[
+    {label:'Zoom・Teams',ok:threads>=2},
+    {label:'Office作業',ok:threads>=2&&memGB>=4},
+    {label:'YouTube視聴',ok:true},
+    {label:'軽いオンラインゲーム',ok:threads>=4&&memGB>=8},
+    {label:'動画編集',ok:threads>=8&&memGB>=16},
+    {label:'重い3D作業',ok:threads>=8&&memGB>=16}
+  ];
+  return{rank:rank,uses:uses};
+}
+
+function renderVerdict(v){
+  document.getElementById('verdictIcon').textContent=v.rank.icon;
+  document.getElementById('verdictLabel').textContent=v.rank.label;
+  document.getElementById('verdictDesc').textContent=v.rank.desc;
+  var html=v.uses.map(function(u){
+    return '<div class="usage-item '+(u.ok?'ok':'warn')+'"><span class="mark">'+(u.ok?'✅':'⚠️')+'</span>'+u.label+'</div>';
+  }).join('');
+  document.getElementById('usageGrid').innerHTML=html;
+}
+
 function renderInfoGrid(data){
   var grid=document.getElementById('infoGrid');
   var cards=[];
 
   cards.push('<div class="card"><div class="card-head"><div class="card-icon">◆</div><div class="card-title">OS / ブラウザ</div></div>'+
-    '<div class="kv"><span class="k">プラットフォーム</span><span class="v">'+esc(data.platform)+'</span></div>'+
+    '<div class="kv"><span class="k">OS</span><span class="v">'+esc(data.osName)+'</span></div>'+
+    '<div class="kv"><span class="k">ブラウザ</span><span class="v">'+esc(data.browserName? data.browserName+' '+data.browserVersion:null)+'</span></div>'+
+    '<div class="kv"><span class="k">デバイス種別</span><span class="v">'+esc(data.deviceType)+'</span></div>'+
     '<div class="kv"><span class="k">言語</span><span class="v">'+esc(data.language)+'</span></div>'+
-    '<div class="kv"><span class="k">対応言語</span><span class="v">'+esc(data.languages)+'</span></div>'+
     '<div class="kv"><span class="k">タイムゾーン</span><span class="v">'+esc(data.timezone)+'</span></div>'+
-    '<div class="kv"><span class="k">User Agent</span><span class="v" style="font-size:11px;">'+esc(data.userAgent)+'</span></div>'+
     '</div>');
 
+  var threadsLabel=data.hardwareConcurrency>=16?'ハイエンド（重量級作業も快適）':data.hardwareConcurrency>=8?'ミドルレンジ（一般作業に十分）':data.hardwareConcurrency>=4?'エントリー（軽い作業向け）':'低スペック（用途が限られる場合あり）';
+  var memLabel=data.deviceMemory>=16?'動画編集・多重タブも快適':data.deviceMemory>=8?'Office・ブラウジングは快適':'軽い用途向け';
   cards.push('<div class="card"><div class="card-head"><div class="card-icon">▣</div><div class="card-title">CPU / メモリ</div></div>'+
-    '<div class="kv"><span class="k">論理コア数</span><span class="v">'+esc(data.hardwareConcurrency? data.hardwareConcurrency+' コア':null)+'</span></div>'+
-    '<div class="kv"><span class="k">推定メモリ</span><span class="v">'+esc(data.deviceMemory? data.deviceMemory+' GB以上':null)+'</span></div>'+
+    '<div class="kv"><span class="k">論理コア数</span><span class="v">'+esc(data.hardwareConcurrency? data.hardwareConcurrency+' スレッド':null)+'</span></div>'+
+    (data.hardwareConcurrency? '<div class="hint">'+threadsLabel+'</div>':'')+
+    '<div class="kv"><span class="k">推定メモリ容量</span><span class="v">'+esc(data.deviceMemory? data.deviceMemory+' GB（推定）':null)+'</span></div>'+
+    (data.deviceMemory? '<div class="hint">'+memLabel+'</div>':'')+
     '</div>');
 
   var gpu=data.gpu;
@@ -511,11 +693,12 @@ function renderInfoGrid(data){
     '</div>');
 
   cards.push('<div class="card"><div class="card-head"><div class="card-icon">▤</div><div class="card-title">ディスプレイ</div></div>'+
-    '<div class="kv"><span class="k">画面解像度</span><span class="v">'+data.screenWidth+' × '+data.screenHeight+'</span></div>'+
-    '<div class="kv"><span class="k">表示可能領域</span><span class="v">'+data.availWidth+' × '+data.availHeight+'</span></div>'+
-    '<div class="kv"><span class="k">色深度</span><span class="v">'+data.colorDepth+' bit</span></div>'+
+    '<div class="kv"><span class="k">画面解像度</span><span class="v">'+data.screenWidth+' × '+data.screenHeight+' px</span></div>'+
+    '<div class="kv"><span class="k">ビューポートサイズ</span><span class="v">'+data.availWidth+' × '+data.availHeight+' px</span></div>'+
     '<div class="kv"><span class="k">デバイスピクセル比</span><span class="v">'+data.devicePixelRatio+'x</span></div>'+
-    '<div class="kv"><span class="k">画面の向き</span><span class="v">'+esc(data.orientation)+'</span></div>'+
+    '<div class="kv"><span class="k">色域</span><span class="v">'+esc(data.colorGamut)+'</span></div>'+
+    '<div class="kv"><span class="k">リフレッシュレート</span><span class="v">'+esc(data.refreshRate? data.refreshRate+' Hz（実測）':null)+'</span></div>'+
+    '<div class="kv"><span class="k">HDR対応</span><span class="v">'+(data.hdr===null? esc(null): badge(data.hdr,'対応','非対応／不明'))+'</span></div>'+
     '</div>');
 
   var net=data.network;
@@ -526,6 +709,9 @@ function renderInfoGrid(data){
       '<div class="kv"><span class="k">推定RTT</span><span class="v">'+esc(net.rtt? net.rtt+' ms':null)+'</span></div>'+
       '<div class="kv"><span class="k">データセーバー</span><span class="v">'+badge(!!net.saveData,'有効','無効')+'</span></div>'
       : '<div class="kv"><span class="k">Network Information API</span><span class="v">'+badge(false)+'</span></div>')+
+    '<div class="kv"><span class="k">オンライン状態</span><span class="v">'+badge(navigator.onLine,'オンライン','オフライン')+'</span></div>'+
+    '<div class="kv"><span class="k">JavaScript</span><span class="v">'+badge(true,'有効','無効')+'</span></div>'+
+    '<div class="kv"><span class="k">LocalStorage</span><span class="v">'+badge(data.localStorageOK,'有効','無効')+'</span></div>'+
     '</div>');
 
   var stg=data.storage;
@@ -563,6 +749,7 @@ function renderInfoGrid(data){
 }
 
 async function collectAll(){
+  var bo=parseBrowserOS();
   var info={
     userAgent:navigator.userAgent,
     platform:navigator.platform||null,
@@ -570,26 +757,49 @@ async function collectAll(){
     languages:(navigator.languages||[]).join(', '),
     timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,
     cookieEnabled:navigator.cookieEnabled,
+    doNotTrack:navigator.doNotTrack||'unspecified',
     hardwareConcurrency:navigator.hardwareConcurrency||null,
     deviceMemory:navigator.deviceMemory||null,
     maxTouchPoints:navigator.maxTouchPoints||0,
     screenWidth:screen.width,
     screenHeight:screen.height,
-    availWidth:screen.availWidth,
-    availHeight:screen.availHeight,
+    availWidth:window.innerWidth,
+    availHeight:window.innerHeight,
     colorDepth:screen.colorDepth,
     devicePixelRatio:window.devicePixelRatio,
     orientation:screen.orientation? screen.orientation.type:null,
+    osName:bo.os.name,
+    browserName:bo.browser.name,
+    browserVersion:bo.browser.version,
+    deviceType:detectDeviceType(navigator.userAgent,navigator.maxTouchPoints||0,window.innerWidth),
+    colorGamut:getColorGamut(),
+    hdr:getHDRSupport(),
+    localStorageOK:testLocalStorage(),
     gpu:getGPUInfo(),
     features:getFeatureSupport(),
     network:getNetworkInfo()
   };
   info.storage=await getStorageInfo();
   info.battery=await getBatteryInfo();
+  info.refreshRate=await measureRefreshRate();
   REPORT.system=info;
   renderInfoGrid(info);
+
+  document.getElementById('detailUA').textContent=info.userAgent;
+  document.getElementById('detailGlVersion').textContent=info.gpu.supported? info.gpu.version:'取得不可';
+  document.getElementById('detailGlsl').textContent=info.gpu.supported? info.gpu.shadingLang:'取得不可';
+  document.getElementById('detailDNT').textContent=info.doNotTrack;
+  document.getElementById('detailGamut').textContent=info.colorGamut;
+
+  var verdict=evaluateVerdict(info.hardwareConcurrency,info.deviceMemory);
+  REPORT.verdict={label:verdict.rank.label,uses:verdict.uses};
+  renderVerdict(verdict);
 }
 collectAll();
+
+document.getElementById('detailToggle').addEventListener('click',function(){
+  document.getElementById('detailAccordion').classList.toggle('open');
+});
 
 /* ---------------- Benchmark ---------------- */
 var benchCanvas=document.getElementById('benchWave');
