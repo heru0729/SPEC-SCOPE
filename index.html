@@ -1172,12 +1172,13 @@ async function runFullBenchmark(){
   var jsonScore=await runJSONBenchmark();
   var webglFps=await runWebGLBenchmark();
 
-  var cpuScore=clamp((cpuOps/2200000)*100,0,100);
-  var memScore=clamp((memMbps/2800)*100,0,100);
-  var renderScore=clamp((renderFps/60)*100,0,100);
-  var sortScoreN=clamp((sortScore/1400000)*100,0,100);
-  var jsonScoreN=clamp((jsonScore/60000)*100,0,100);
-  var webglScoreN=webglFps!==null? clamp((webglFps/60)*100,0,100):null;
+  var refreshBase=(REPORT.system&&REPORT.system.refreshRate)? Math.max(REPORT.system.refreshRate,60):60;
+  var cpuScore=clamp((cpuOps/4200000)*100,0,100);
+  var memScore=clamp((memMbps/4200)*100,0,100);
+  var renderScore=clamp((renderFps/refreshBase)*100,0,100);
+  var sortScoreN=clamp((sortScore/2600000)*100,0,100);
+  var jsonScoreN=clamp((jsonScore/110000)*100,0,100);
+  var webglScoreN=webglFps!==null? clamp((webglFps/refreshBase)*100,0,100):null;
 
   var weights={cpu:0.30,mem:0.15,render:0.15,sort:0.15,json:0.15,webgl:0.10};
   var totalWeight=weights.cpu+weights.mem+weights.render+weights.sort+weights.json+(webglScoreN!==null?weights.webgl:0);
